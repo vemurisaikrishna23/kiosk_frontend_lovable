@@ -1,0 +1,50 @@
+name: 🚀 Deploy kiosk_frontend to Server
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 🚀 Deploy to Remote Server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASS }}
+          port: ${{ secrets.SERVER_PORT }}
+
+          script: |
+            set -e
+
+            PROJECTS_DIR="/root/projects"
+            PROJECT_NAME="kiosk-frontend"
+            PROJECT_PATH="$PROJECTS_DIR/$PROJECT_NAME"
+            IMAGE_NAME="kiosk-frontend"
+            CONTAINER_NAME="kiosk-frontend"
+
+            echo "===== 📂 Ensuring base directory exists ====="
+            mkdir -p "$PROJECTS_DIR"
+
+            echo "===== 🗑️ Removing old project directory ====="
+            rm -rf "$PROJECT_PATH"
+
+            echo "===== 📥 Cloning fresh repo ====="
+            git clone https://github.com/MyAccess2021/kiosk-frontend.git "$PROJECT_PATH"
+            cd "$PROJECT_PATH"
+
+            echo "===== 🧹 Removing old container and image ====="
+            docker ps -q --filter "name=$CONTAINER_NAME" | grep -q . && docker rm -f "$CONTAINER_NAME" || echo "No running container."
+            docker images -q "$IMAGE_NAME" | grep -q . && docker rmi -f "$IMAGE_NAME" || echo "No old image."
+
+            echo "===== 🛠️ Building new Docker image ====="
+            docker build -t "$IMAGE_NAME" "$PROJECT_PATH"
+
+            echo "===== 🏃 Running container on port 87 ====="
+            docker run -d --name "$CONTAINER_NAME" -p 87:80 "$IMAGE_NAME"
+
+            echo "===== ✅ Deployment Completed Successfully ====="
